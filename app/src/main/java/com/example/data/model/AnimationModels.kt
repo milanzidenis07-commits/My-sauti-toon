@@ -11,15 +11,16 @@ import com.google.firebase.firestore.ServerTimestamp
 enum class StageTheme(
     val displayName: String,
     @DrawableRes val drawableRes: Int?,
+    val floorFraction: Float = 0.915f,
 ) {
-    HOSPITAL("Hospitalini", R.drawable.img_stage_hospital),
-    LIVING_ROOM("Sebule", R.drawable.img_stage_living_room),
-    PARK("Bustani", R.drawable.img_stage_park),
-    VILLAGE("Kijiji / Soko", R.drawable.img_stage_village),
-    CLASSROOM("Darasa", R.drawable.img_stage_classroom),
-    SUNSET("Ufukweni", R.drawable.img_stage_sunset),
-    CITY("Mji Usiku", R.drawable.img_stage_city),
-    SPACE("Angani", R.drawable.img_stage_space);
+    HOSPITAL("Hospitalini", R.drawable.img_stage_hospital, 0.915f),
+    LIVING_ROOM("Sebule", R.drawable.img_stage_living_room, 0.92f),
+    PARK("Bustani", R.drawable.img_stage_park, 0.905f),
+    VILLAGE("Kijiji / Soko", R.drawable.img_stage_village, 0.91f),
+    CLASSROOM("Darasa", R.drawable.img_stage_classroom, 0.92f),
+    SUNSET("Ufukweni", R.drawable.img_stage_sunset, 0.91f),
+    CITY("Mji Usiku", R.drawable.img_stage_city, 0.925f),
+    SPACE("Angani", R.drawable.img_stage_space, 0.91f);
 
     companion object {
         fun fromRaw(raw: String?): StageTheme =
@@ -31,8 +32,8 @@ enum class StageTheme(
 }
 
 enum class AnimationStyle(val displayName: String, val description: String) {
-    PIXAR_3D("Pixar 3D", "Wahusika wa 3D wenye mng'ao wa sinema na macho ang'avu"),
-    STORY_CARTOON("Katuni (TikTok)", "Mtindo wa katuni zenye mistari mieusi na hisia kali"),
+    PIXAR_3D("3D Comedy Muvi", "Wahusika wa 3D wenye sura halisi za kibinadamu na uigizaji wa sinema"),
+    STORY_CARTOON("3D Katuni", "Wahusika wa 3D wenye mistari laini ya katuni na hisia kali"),
     ;
 
     companion object {
@@ -72,10 +73,15 @@ enum class Emotion(val displayName: String) {
 enum class StageAction(val displayName: String) {
     TALK("Zungumza"),
     WAVE("Punga Mkono"),
+    LAUGH("Cheka Sana"),
+    CRY("Lia / Huzuni"),
+    ANGRY_POINT("Kemea / Hasira"),
+    THINK("Fikiri"),
+    SHOCK("Shtuka"),
     JUMP("Ruka"),
-    WALK_IN("Ingia Jukwaani"),
+    WALK_IN("Ingia Ukitembea"),
     NOD("Tikisa Kichwa"),
-    DANCE("Cheza");
+    DANCE("Cheza Ngoma");
 
     companion object {
         fun fromRaw(raw: String?): StageAction =

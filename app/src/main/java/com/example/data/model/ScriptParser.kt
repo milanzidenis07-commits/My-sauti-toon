@@ -762,18 +762,39 @@ object ScriptParser {
         return when {
             containsAny(
                 combined,
+                "haha", "hehe", "hoho", "cheka", "kicheko", "kucheka", "laugh", "lol", "funny",
+            ) -> StageAction.LAUGH
+            containsAny(
+                combined,
+                "lia", "machozi", "unalia", "analia", "kilio", "cry", "sobbing", "tears",
+            ) -> StageAction.CRY
+            emotion == Emotion.ANGRY || containsAny(
+                combined,
+                "kemea", "nyoosha kidole", "toka", "ondoka", "acha", "kelele", "shauri yako", "point", "get out",
+            ) -> StageAction.ANGRY_POINT
+            emotion == Emotion.SURPRISED || containsAny(
+                combined,
+                "shtuka", "jamani!", "nini?!", "kweli?!", "haiwezekani", "shock", "what?!", "omg",
+            ) -> StageAction.SHOCK
+            dialogue.trim().endsWith("?") && containsAny(
+                combined,
+                "kwa nini", "mbona", "vipi", "je,", "labda", "fikiri", "waza", "why", "think", "wonder", "how",
+            ) -> StageAction.THINK
+            containsAny(
+                combined,
                 "habari", "hujambo", "mambo", "karibu", "kwaheri", "baadaye", "salamu",
                 "hello", "hi ", "hey ", "goodbye", "bye", "welcome", "punga",
             ) -> StageAction.WAVE
             containsAny(
                 combined,
-                "nimefika", "naingia", "amefika", "alifika", "ingia", "tufike", "arrived", "walk", "enter",
+                "nimefika", "naingia", "amefika", "alifika", "ingia", "tufike", "tembea", "arrived", "walk", "enter",
             ) -> StageAction.WALK_IN
             containsAny(
                 combined,
                 "cheza", "muziki", "ngoma", "sherehe", "dance", "party",
             ) -> StageAction.DANCE
-            emotion == Emotion.EXCITED || containsAny(combined, "ruka", "jump", "yee") -> StageAction.JUMP
+            emotion == Emotion.EXCITED || containsAny(combined, "ruka", "jump", "yee", "hongera", "tumeshinda") -> StageAction.JUMP
+            emotion == Emotion.SAD -> StageAction.CRY
             containsAny(
                 combined,
                 "ndiyo", "ndio", "sawa", "kweli", "hakika", "ninaelewa", "yes", "okay", "sure", "agree", "nod",
@@ -847,6 +868,11 @@ object ScriptParser {
     }
 
     private fun parseActionTagOrNull(tags: String): StageAction? = when {
+        tags.contains("cheka") || tags.contains("laugh") -> StageAction.LAUGH
+        tags.contains("lia") || tags.contains("cry") -> StageAction.CRY
+        tags.contains("kemea") || tags.contains("point") -> StageAction.ANGRY_POINT
+        tags.contains("fikiri") || tags.contains("think") -> StageAction.THINK
+        tags.contains("shtuka") || tags.contains("shock") -> StageAction.SHOCK
         tags.contains("punga") || tags.contains("wave") || tags.contains("salimu") -> StageAction.WAVE
         tags.contains("ruka") || tags.contains("jump") -> StageAction.JUMP
         tags.contains("ingia") || tags.contains("walk") -> StageAction.WALK_IN

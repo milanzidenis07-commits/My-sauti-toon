@@ -121,7 +121,29 @@ class ExampleUnitTest {
 
         // Emotion & scene inferred automatically without any [brackets]
         assertEquals(Emotion.SAD, plan.chapters[0].lines[0].resolvedEmotion())
+        assertEquals(StageAction.CRY, plan.chapters[0].lines[0].resolvedAction())
         assertEquals(Emotion.EXCITED, plan.chapters[0].lines[2].resolvedEmotion())
         assertEquals(StageTheme.LIVING_ROOM, plan.chapters[1].stageTheme)
+    }
+
+    @Test
+    fun comedyActionsAndFloorFractionsResolveAccurately() {
+        val raw = """
+            Juma: Hahaha, hii ni kali sana!
+            Amina: Nini?! Haiwezekani kabisa!
+            Daktari: Kwa nini umechelewa namna hii?
+            Musa: Ondoka hapa sasa hivi!
+        """.trimIndent()
+
+        val plan = ScriptParser.analyzeFullDrama(raw)
+        val lines = plan.chapters.first().lines
+        assertEquals(StageAction.LAUGH, lines[0].resolvedAction())
+        assertEquals(StageAction.SHOCK, lines[1].resolvedAction())
+        assertEquals(StageAction.THINK, lines[2].resolvedAction())
+        assertEquals(StageAction.ANGRY_POINT, lines[3].resolvedAction())
+
+        StageTheme.entries.forEach { theme ->
+            assertTrue(theme.floorFraction in 0.88f..0.94f)
+        }
     }
 }

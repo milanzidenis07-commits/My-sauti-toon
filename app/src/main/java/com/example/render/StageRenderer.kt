@@ -26,6 +26,7 @@ import com.example.data.model.StageSlot
 import com.example.data.model.StageTheme
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.sin
 
 data class StageRenderState(
     val projectId: String = "",
@@ -134,6 +135,54 @@ object StageRenderer {
     ) {
         if (width <= 0f || height <= 0f) return
 
+        val activeLine = state.activeLine
+        val activeSpeakerId = activeLine?.characterId
+        val cast = state.characters.take(6)
+        val slotAssignments = resolveCharacterPositions(cast, activeLine)
+        val isPortrait = height > width
+
+        fun slotX(slot: StageSlot): Float = when (slot) {
+            StageSlot.LEFT -> if (isPortrait) width * 0.28f else width * 0.26f
+            StageSlot.CENTER -> width * 0.50f
+            StageSlot.RIGHT -> if (isPortrait) width * 0.72f else width * 0.74f
+        }
+
+        val speakerSlot = if (activeSpeakerId != null) slotAssignments[activeSpeakerId] ?: StageSlot.CENTER else StageSlot.CENTER
+        val speakerAnchorX = if (activeLine != null) slotX(speakerSlot) else width * 0.5f
+        val speakerAction = activeLine?.resolvedAction() ?: StageAction.TALK
+
+        // Smooth cinematic movie camera: gentle speaker focus & subtle comedy impact tremor
+        val lineSec = state.lineElapsedMs / 1000f
+        val camEase = ((lineSec / 0.48f).coerceIn(0f, 1f)).let { t -> t * t * (3f - 2f * t) }
+        val targetZoom = if (activeLine != null) {
+            when (speakerAction) {
+                StageAction.SHOCK, StageAction.ANGRY_POINT -> 1.062f
+                StageAction.LAUGH, StageAction.CRY -> 1.052f
+                else -> 1.036f
+            }
+        } else {
+            1.0f
+        }
+        val camZoom = 1.0f + (targetZoom - 1.0f) * camEase
+        val focusX = width * 0.5f + (speakerAnchorX - width * 0.5f) * 0.34f * camEase
+        val groundY = height * state.stageTheme.floorFraction
+        val pivotY = groundY * 0.84f
+
+        val shakeAmp = if (
+            activeLine != null &&
+            state.lineElapsedMs < 320L &&
+            (speakerAction == StageAction.SHOCK || speakerAction == StageAction.ANGRY_POINT || speakerAction == StageAction.JUMP)
+        ) {
+            val decay = 1f - (state.lineElapsedMs / 320f)
+            sin(state.lineElapsedMs * 0.065) * 4.5 * decay
+        } else {
+            0.0
+        }
+
+        canvas.save()
+        canvas.translate(shakeAmp.toFloat(), (shakeAmp * 0.5).toFloat())
+        canvas.scale(camZoom, camZoom, focusX, pivotY)
+
         drawBackdrop(canvas, width, height, state.stageTheme, state.projectId, backdropCache)
 
         // Atmospheric warm light bloom & soft bottom contrast for outlined captions
@@ -141,7 +190,7 @@ object StageRenderer {
             width * 0.5f,
             height * 0.14f,
             width * 0.65f,
-            Color.argb(32, 255, 244, 214),
+            Color.argb(30, 255, 244, 214),
             Color.argb(0, 255, 244, 214),
             Shader.TileMode.CLAMP,
         )
@@ -149,30 +198,21 @@ object StageRenderer {
 
         fillPaint.shader = LinearGradient(
             0f,
-            height * 0.72f,
+            height * 0.78f,
             0f,
             height,
             Color.argb(0, 10, 8, 22),
-            Color.argb(120, 10, 8, 22),
+            Color.argb(135, 10, 8, 22),
             Shader.TileMode.CLAMP,
         )
-        canvas.drawRect(0f, height * 0.72f, width, height, fillPaint)
+        canvas.drawRect(0f, height * 0.78f, width, height, fillPaint)
         fillPaint.shader = null
 
-        val activeLine = state.activeLine
-        val activeSpeakerId = activeLine?.characterId
-
-        val cast = state.characters.take(6)
-        val slotAssignments = resolveCharacterPositions(cast, activeLine)
-        val isPortrait = height > width
-
-        // Larger, bold character scale tailored for both 9:16 TikTok & 16:9 Landscape
         val scale = if (isPortrait) {
-            (width / 290f).coerceIn(0.65f, 3.6f)
+            minOf(width / 235f, height / 390f).coerceIn(0.65f, 4.8f)
         } else {
-            (height / 320f).coerceIn(0.60f, 3.4f)
+            minOf(width / 410f, height / 285f).coerceIn(0.60f, 4.2f)
         }
-        val groundY = if (isPortrait) height * 0.78f else height * 0.84f
 
         // Draw non-speaking characters first so the active speaker cleanly stands slightly in front
         val orderedCast = cast.sortedBy { if (it.id == activeSpeakerId) 1 else 0 }
@@ -180,12 +220,13 @@ object StageRenderer {
             val slot = slotAssignments[character.id] ?: StageSlot.CENTER
             val isSpeaking = activeLine != null && character.id == activeSpeakerId
             val emotion = if (isSpeaking) activeLine.resolvedEmotion() else Emotion.NEUTRAL
-            val action = if (isSpeaking) activeLine.resolvedAction() else StageAction.TALK
+            val action = if (isSpeaking) speakerAction else StageAction.TALK
+            val baseX = slotX(slot)
 
-            val baseX = when (slot) {
-                StageSlot.LEFT -> if (isPortrait) width * 0.27f else width * 0.25f
-                StageSlot.CENTER -> width * 0.50f
-                StageSlot.RIGHT -> if (isPortrait) width * 0.73f else width * 0.75f
+            val faceRight = when {
+                !isSpeaking && activeLine != null && baseX < speakerAnchorX - 10f -> true
+                !isSpeaking && activeLine != null && baseX > speakerAnchorX + 10f -> false
+                else -> slot == StageSlot.LEFT
             }
 
             CharacterRenderer.drawCharacter(
@@ -201,14 +242,16 @@ object StageRenderer {
                 action = action,
                 lineElapsedMs = state.lineElapsedMs,
                 totalElapsedMs = state.totalElapsedMs,
-                faceRight = slot == StageSlot.LEFT,
+                faceRight = faceRight,
+                speakerAnchorX = speakerAnchorX,
+                speakerAction = speakerAction,
             )
 
             if (state.showSpeechBubbles && isSpeaking && activeLine.dialogue.isNotBlank()) {
                 drawSpeechBubble(
                     canvas = canvas,
                     anchorX = baseX,
-                    headTopY = groundY - 210f * scale,
+                    headTopY = groundY - 226f * scale,
                     stageWidth = width,
                     stageHeight = height,
                     speakerName = character.name,
@@ -218,6 +261,8 @@ object StageRenderer {
                 )
             }
         }
+
+        canvas.restore()
 
         if (state.showSubtitles && activeLine != null && activeLine.dialogue.isNotBlank()) {
             val speakerName = cast.firstOrNull { it.id == activeSpeakerId }?.name ?: ""
@@ -368,21 +413,21 @@ object StageRenderer {
         isPortrait: Boolean,
     ) {
         val textSizePx = if (isPortrait) {
-            (width * 0.052f).coerceIn(15f, 52f)
+            (width * 0.044f).coerceIn(14f, 44f)
         } else {
-            (height * 0.048f).coerceIn(14f, 44f)
+            (height * 0.038f).coerceIn(13f, 36f)
         }
         val content = if (speakerName.isNotBlank() && !speakerName.equals("Msimulizi", ignoreCase = true)) {
             "$speakerName: $dialogue"
         } else {
             dialogue
         }
-        val maxWidthPx = (width * 0.88f).toInt().coerceAtLeast(120)
+        val maxWidthPx = (width * 0.90f).toInt().coerceAtLeast(120)
 
         val outlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             style = Paint.Style.STROKE
-            strokeWidth = (textSizePx * 0.22f).coerceAtLeast(3.5f)
+            strokeWidth = (textSizePx * 0.22f).coerceAtLeast(3.2f)
             strokeJoin = Paint.Join.ROUND
             strokeCap = Paint.Cap.ROUND
             textSize = textSizePx
@@ -397,19 +442,19 @@ object StageRenderer {
 
         val strokeLayout = StaticLayout.Builder.obtain(content, 0, content.length, outlinePaint, maxWidthPx)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(2f, 1.08f)
-            .setMaxLines(3)
+            .setLineSpacing(2f, 1.06f)
+            .setMaxLines(2)
             .build()
 
         val fillLayout = StaticLayout.Builder.obtain(content, 0, content.length, captionFillPaint, maxWidthPx)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(2f, 1.08f)
-            .setMaxLines(3)
+            .setLineSpacing(2f, 1.06f)
+            .setMaxLines(2)
             .build()
 
         val left = (width - maxWidthPx) / 2f
-        val top = (height * (if (isPortrait) 0.84f else 0.85f) - fillLayout.height * 0.2f)
-            .coerceIn(height * 0.55f, height - fillLayout.height - height * 0.04f)
+        val top = (height - fillLayout.height - height * 0.018f)
+            .coerceIn(height * 0.72f, height - fillLayout.height - height * 0.015f)
 
         canvas.save()
         canvas.translate(left, top)

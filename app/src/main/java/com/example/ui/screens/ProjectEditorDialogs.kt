@@ -466,12 +466,12 @@ fun QuickAutoScriptDialog(
     var titleInput by remember { mutableStateOf("") }
     var rawScript by remember {
         mutableStateOf(
-            "Neema: Musa, mbona unalia hospitalini hivi? Nitaishi!\n" +
-                "Musa: Sitaki kukupoteza dada yangu! Nimeahidi kuwa nawe.\n" +
-                "Daktari: Hongera! Vipimo vimekuwa safi sana, kesho mnarudi nyumbani!"
+            "Juma: Hahaha! Eti umesahau funguo hospitalini tena?\n" +
+                "Amina: Jamani?! Usicheke, daktari atakasirika sasa hivi!\n" +
+                "Daktari: Ondoka haraka ukatafute funguo, halafu mje sebuleni!"
         )
     }
-    var selectedStyle by remember { mutableStateOf(AnimationStyle.STORY_CARTOON) }
+    var selectedStyle by remember { mutableStateOf(AnimationStyle.PIXAR_3D) }
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
