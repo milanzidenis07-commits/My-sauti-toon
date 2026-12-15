@@ -1,0 +1,6 @@
+{
+  "name": "SautiToon",
+  "description": "Studio ya kutengeneza video za animation zinazocheza script zako kwa sauti za wahusika mbalimbali.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

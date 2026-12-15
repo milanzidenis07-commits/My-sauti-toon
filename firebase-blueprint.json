@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "AnimationProject": {
+      "title": "AnimationProject",
+      "description": "A user-authored drama/novel animation project with shared characters, story continuity memory, and chapters.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the project owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the drama or animation project (1-80 characters)."
+        },
+        "stageTheme": {
+          "type": "string",
+          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE"],
+          "description": "Default stage environment theme."
+        },
+        "characters": {
+          "type": "array",
+          "description": "Bounded list (max 12) of shared cast character maps across all chapters."
+        },
+        "lines": {
+          "type": "array",
+          "description": "Bounded list (max 80) of legacy or quick-start dialogue line maps."
+        },
+        "storySummary": {
+          "type": "string",
+          "description": "Optional running story memory summary across chapters (max 2000 chars)."
+        },
+        "continuityNotes": {
+          "type": "array",
+          "description": "Optional bounded list (max 30) of pinned continuity facts and character memories."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was last updated."
+        }
+      },
+      "required": ["userId", "title", "stageTheme", "characters", "lines", "createdAt", "updatedAt"]
+    },
+    "DramaChapter": {
+      "title": "DramaChapter",
+      "description": "An individual chapter inside a long drama/novel project with its own environment, summary, and up to 120 script lines.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the project owner."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent AnimationProject document ID."
+        },
+        "chapterNumber": {
+          "type": "integer",
+          "description": "1-based chapter sequence number (1-500)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Chapter title (1-80 characters)."
+        },
+        "stageTheme": {
+          "type": "string",
+          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE"],
+          "description": "Default stage environment for this chapter."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short continuity recap of events and conversations in this chapter (max 1000 chars)."
+        },
+        "lines": {
+          "type": "array",
+          "description": "Bounded list (max 120) of ordered dialogue lines, each optionally specifying its own sceneTheme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter was last updated."
+        }
+      },
+      "required": ["userId", "projectId", "chapterNumber", "title", "stageTheme", "summary", "lines", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AnimationProject" },
+      "description": "User-owned drama/animation projects."
+    },
+    "/users/{userId}/projects/{projectId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/DramaChapter" },
+      "description": "Ordered chapters belonging to a drama/animation project."
+    }
+  }
+}

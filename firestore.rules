@@ -1,0 +1,122 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTheme(theme) {
+      return theme is string &&
+             theme in ['PARK', 'CITY', 'SPACE', 'CLASSROOM', 'SUNSET', 'LIVING_ROOM', 'VILLAGE'];
+    }
+
+    function isValidProject(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             isValidTheme(data.stageTheme) &&
+             data.characters is list &&
+             data.characters.size() <= 12 &&
+             (data.characters.size() == 0 || data.characters[0] is map) &&
+             data.lines is list &&
+             data.lines.size() <= 80 &&
+             (data.lines.size() == 0 || data.lines[0] is map) &&
+             (!('storySummary' in data) || (data.storySummary is string && data.storySummary.size() <= 2000)) &&
+             (!('continuityNotes' in data) || (data.continuityNotes is list && data.continuityNotes.size() <= 30 && (data.continuityNotes.size() == 0 || data.continuityNotes[0] is string))) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidChapter(data, projectId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.projectId is string &&
+             data.projectId == projectId &&
+             data.chapterNumber is int &&
+             data.chapterNumber >= 1 &&
+             data.chapterNumber <= 500 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             isValidTheme(data.stageTheme) &&
+             data.summary is string &&
+             data.summary.size() <= 1000 &&
+             data.lines is list &&
+             data.lines.size() <= 120 &&
+             (data.lines.size() == 0 || data.lines[0] is map) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'stageTheme', 'characters', 'lines', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'stageTheme', 'characters', 'lines', 'storySummary', 'continuityNotes', 'createdAt', 'updatedAt']) &&
+                       isValidProject(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       isValidProject(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'stageTheme', 'characters', 'lines', 'storySummary', 'continuityNotes', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /chapters/{chapterId} {
+        allow list: if isOwner(userId) && isValidId(projectId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(chapterId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidId(chapterId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'chapterNumber', 'title', 'stageTheme', 'summary', 'lines', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'chapterNumber', 'title', 'stageTheme', 'summary', 'lines', 'createdAt', 'updatedAt']) &&
+                         isValidChapter(incoming(), projectId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidId(chapterId) &&
+                         isValidChapter(incoming(), projectId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['chapterNumber', 'title', 'stageTheme', 'summary', 'lines', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(chapterId);
+      }
+    }
+  }
+}

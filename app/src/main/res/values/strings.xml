@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">SautiToon</string>
+    <string name="studio_tagline">Andika script, chagua wahusika, cheza na sauti, na unda video ya animation.</string>
+    <string name="sign_in_google">Ingia na Google</string>
+    <string name="sign_out">Toka</string>
+    <string name="nav_projects">Miradi</string>
+    <string name="nav_videos">Video</string>
+    <string name="new_project">Mradi Mpya</string>
+    <string name="paste_script">Bandika Script</string>
+    <string name="play_stage">Cheza Animation</string>
+    <string name="export_video">Tengeneza Video (MP4)</string>
+    <string name="test_voice">Jaribu Sauti</string>
+    <string name="save_project">Hifadhi</string>
+</resources>
