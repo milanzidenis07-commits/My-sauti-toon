@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.ChapterSeed
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
@@ -22,6 +23,7 @@ interface StudioRepository {
         storySummary: String = "",
         continuityNotes: List<String> = emptyList(),
         initialChapters: List<ChapterSeed> = emptyList(),
+        animationStyle: AnimationStyle = AnimationStyle.PIXAR_3D,
     ): Result<String>
 
     suspend fun updateProject(
@@ -33,6 +35,7 @@ interface StudioRepository {
         lines: List<ScriptLine>,
         storySummary: String,
         continuityNotes: List<String>,
+        animationStyle: AnimationStyle = AnimationStyle.PIXAR_3D,
     ): Result<Unit>
 
     suspend fun createChapter(

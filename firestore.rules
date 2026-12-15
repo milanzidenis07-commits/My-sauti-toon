@@ -29,7 +29,7 @@ service cloud.firestore {
 
     function isValidTheme(theme) {
       return theme is string &&
-             theme in ['PARK', 'CITY', 'SPACE', 'CLASSROOM', 'SUNSET', 'LIVING_ROOM', 'VILLAGE'];
+             theme in ['PARK', 'CITY', 'SPACE', 'CLASSROOM', 'SUNSET', 'LIVING_ROOM', 'VILLAGE', 'HOSPITAL'];
     }
 
     function isValidProject(data) {
@@ -47,6 +47,7 @@ service cloud.firestore {
              (data.lines.size() == 0 || data.lines[0] is map) &&
              (!('storySummary' in data) || (data.storySummary is string && data.storySummary.size() <= 2000)) &&
              (!('continuityNotes' in data) || (data.continuityNotes is list && data.continuityNotes.size() <= 30 && (data.continuityNotes.size() == 0 || data.continuityNotes[0] is string))) &&
+             (!('animationStyle' in data) || (data.animationStyle is string && data.animationStyle in ['PIXAR_3D', 'STORY_CARTOON'])) &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
@@ -83,7 +84,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        isValidId(projectId) &&
                        incoming().keys().hasAll(['userId', 'title', 'stageTheme', 'characters', 'lines', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'title', 'stageTheme', 'characters', 'lines', 'storySummary', 'continuityNotes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'stageTheme', 'animationStyle', 'characters', 'lines', 'storySummary', 'continuityNotes', 'createdAt', 'updatedAt']) &&
                        isValidProject(incoming());
 
       allow update: if isOwner(userId) &&
@@ -91,7 +92,7 @@ service cloud.firestore {
                        isValidProject(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'stageTheme', 'characters', 'lines', 'storySummary', 'continuityNotes', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'stageTheme', 'animationStyle', 'characters', 'lines', 'storySummary', 'continuityNotes', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(projectId);
 

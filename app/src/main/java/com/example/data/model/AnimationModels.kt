@@ -12,20 +12,32 @@ enum class StageTheme(
     val displayName: String,
     @DrawableRes val drawableRes: Int?,
 ) {
+    HOSPITAL("Hospitalini", R.drawable.img_stage_hospital),
+    LIVING_ROOM("Sebule", R.drawable.img_stage_living_room),
     PARK("Bustani", R.drawable.img_stage_park),
+    VILLAGE("Kijiji / Soko", R.drawable.img_stage_village),
+    CLASSROOM("Darasa", R.drawable.img_stage_classroom),
+    SUNSET("Ufukweni", R.drawable.img_stage_sunset),
     CITY("Mji Usiku", R.drawable.img_stage_city),
-    SPACE("Angani", R.drawable.img_stage_space),
-    CLASSROOM("Darasa", null),
-    SUNSET("Ufukweni", null),
-    LIVING_ROOM("Sebule", null),
-    VILLAGE("Kijiji / Soko", null);
+    SPACE("Angani", R.drawable.img_stage_space);
 
     companion object {
         fun fromRaw(raw: String?): StageTheme =
-            entries.firstOrNull { it.name == raw } ?: PARK
+            entries.firstOrNull { it.name == raw } ?: LIVING_ROOM
 
         fun fromRawOrNull(raw: String?): StageTheme? =
             if (raw.isNullOrBlank()) null else entries.firstOrNull { it.name == raw }
+    }
+}
+
+enum class AnimationStyle(val displayName: String, val description: String) {
+    PIXAR_3D("Pixar 3D", "Wahusika wa 3D wenye mng'ao wa sinema na macho ang'avu"),
+    STORY_CARTOON("Katuni (TikTok)", "Mtindo wa katuni zenye mistari mieusi na hisia kali"),
+    ;
+
+    companion object {
+        fun fromRaw(raw: String?): AnimationStyle =
+            entries.firstOrNull { it.name == raw } ?: PIXAR_3D
     }
 }
 
@@ -179,7 +191,8 @@ data class AnimationProject(
     @DocumentId val id: String = "",
     val userId: String = "",
     val title: String = "",
-    val stageTheme: String = StageTheme.PARK.name,
+    val stageTheme: String = StageTheme.LIVING_ROOM.name,
+    val animationStyle: String = AnimationStyle.PIXAR_3D.name,
     val characters: List<ScriptCharacter> = emptyList(),
     val lines: List<ScriptLine> = emptyList(),
     val storySummary: String = "",
@@ -188,6 +201,7 @@ data class AnimationProject(
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
     fun resolvedStageTheme(): StageTheme = StageTheme.fromRaw(stageTheme)
+    fun resolvedAnimationStyle(): AnimationStyle = AnimationStyle.fromRaw(animationStyle)
 }
 
 @Keep

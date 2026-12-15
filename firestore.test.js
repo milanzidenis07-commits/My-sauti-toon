@@ -82,7 +82,8 @@ test("Authenticated owner can create project with continuity memory and manage c
     aliceProjects.doc("proj_1").set({
       userId: ALICE_UID,
       title: "Tamthilia ya Pwani",
-      stageTheme: "LIVING_ROOM",
+      stageTheme: "HOSPITAL",
+      animationStyle: "STORY_CARTOON",
       characters: [validCharacter("c1", "Juma")],
       lines: [],
       storySummary: "Juma anajiandaa kwa safari.",
@@ -92,9 +93,10 @@ test("Authenticated owner can create project with continuity memory and manage c
     })
   );
 
-  // Partial update of storySummary and continuityNotes succeeds
+  // Partial update of storySummary, animationStyle and continuityNotes succeeds
   await assertSucceeds(
     aliceProjects.doc("proj_1").update({
+      animationStyle: "PIXAR_3D",
       storySummary: "Sura ya 1 imekamilika, Juma amefika kijijini.",
       continuityNotes: ["Juma alichukua barua ya siri", "Amina alimkaribisha kijijini"],
       updatedAt: new Date(Date.now() - 1000),

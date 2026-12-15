@@ -2,6 +2,7 @@ package com.example.data.firebase
 
 import com.example.data.StudioRepository
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.ChapterSeed
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
@@ -100,6 +101,7 @@ class ProjectRepository(
         storySummary: String,
         continuityNotes: List<String>,
         initialChapters: List<ChapterSeed>,
+        animationStyle: AnimationStyle,
     ): Result<String> {
         var docPath = "users/$userId/projects"
         return try {
@@ -119,6 +121,7 @@ class ProjectRepository(
                 "userId" to uid,
                 "title" to cleanTitle,
                 "stageTheme" to stageTheme.name,
+                "animationStyle" to animationStyle.name,
                 "characters" to boundedCharacters.map { it.toMap() },
                 "lines" to boundedLines.map { it.toMap() },
                 "storySummary" to cleanSummary,
@@ -162,6 +165,7 @@ class ProjectRepository(
         lines: List<ScriptLine>,
         storySummary: String,
         continuityNotes: List<String>,
+        animationStyle: AnimationStyle,
     ): Result<Unit> {
         var docPath = "users/$userId/projects/$projectId"
         return try {
@@ -182,6 +186,7 @@ class ProjectRepository(
                 mapOf(
                     "title" to cleanTitle,
                     "stageTheme" to stageTheme.name,
+                    "animationStyle" to animationStyle.name,
                     "characters" to boundedCharacters.map { it.toMap() },
                     "lines" to boundedLines.map { it.toMap() },
                     "storySummary" to cleanSummary,

@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import com.example.audio.ScriptVoicePlayer
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
 import com.example.data.model.ScriptLine
@@ -43,14 +44,25 @@ data class ExportedVideo(
 )
 
 enum class ExportQuality(
-    val width: Int,
-    val height: Int,
+    val shortSide: Int,
+    val longSide: Int,
     val fps: Int,
     val bitrate: Int,
     val label: String,
 ) {
-    HD_720P(1280, 720, 30, 4_500_000, "720p HD"),
-    FULL_HD_1080P(1920, 1080, 30, 7_500_000, "1080p Full HD"),
+    HD_720P(720, 1280, 30, 4_500_000, "720p HD"),
+    FULL_HD_1080P(1080, 1920, 30, 7_500_000, "1080p Full HD"),
+}
+
+enum class ExportAspectRatio(val label: String) {
+    PORTRAIT_9_16("9:16 TikTok"),
+    LANDSCAPE_16_9("16:9 YouTube"),
+    ;
+
+    fun dimensions(quality: ExportQuality): Pair<Int, Int> = when (this) {
+        PORTRAIT_9_16 -> quality.shortSide to quality.longSide
+        LANDSCAPE_16_9 -> quality.longSide to quality.shortSide
+    }
 }
 
 sealed interface ExportProgress {
@@ -124,6 +136,10 @@ object VideoExporter {
         chapters: List<DramaChapter> = emptyList(),
         voicePlayer: ScriptVoicePlayer,
         quality: ExportQuality = ExportQuality.HD_720P,
+        aspectRatio: ExportAspectRatio = ExportAspectRatio.PORTRAIT_9_16,
+        animationStyle: AnimationStyle = project.resolvedAnimationStyle(),
+        showSubtitles: Boolean = true,
+        showSpeechBubbles: Boolean = false,
         exportTitle: String = project.title,
         onProgress: (String, Float) -> Unit,
     ): Result<ExportedVideo> = withContext(Dispatchers.Default) {
@@ -225,6 +241,10 @@ object VideoExporter {
                 outputFile = outputFile,
                 project = project,
                 quality = quality,
+                aspectRatio = aspectRatio,
+                animationStyle = animationStyle,
+                showSubtitles = showSubtitles,
+                showSpeechBubbles = showSpeechBubbles,
                 segments = segments,
                 fullPcm = fullPcm,
                 totalFrames = totalFrames,
@@ -258,14 +278,17 @@ object VideoExporter {
         outputFile: File,
         project: AnimationProject,
         quality: ExportQuality,
+        aspectRatio: ExportAspectRatio,
+        animationStyle: AnimationStyle,
+        showSubtitles: Boolean,
+        showSpeechBubbles: Boolean,
         segments: List<RenderedLineSegment>,
         fullPcm: ShortArray,
         totalFrames: Int,
         backdropCache: StageBackdropCache,
         onProgress: (String, Float) -> Unit,
     ) {
-        val videoWidth = quality.width
-        val videoHeight = quality.height
+        val (videoWidth, videoHeight) = aspectRatio.dimensions(quality)
         val videoFps = quality.fps
 
         val videoCodecInfo = findEncoderInfo("video/avc")
@@ -421,12 +444,14 @@ object VideoExporter {
                         projectId = project.id,
                         projectTitle = project.title,
                         stageTheme = currentSeg.sceneTheme,
+                        animationStyle = animationStyle,
                         characters = project.characters,
                         activeLine = currentSeg.line,
                         lineElapsedMs = lineElapsedMs,
                         totalElapsedMs = timeMs,
                         mouthOpen = mouthOpen,
-                        showSubtitles = true,
+                        showSubtitles = showSubtitles,
+                        showSpeechBubbles = showSpeechBubbles,
                         chapterBanner = if (lineElapsedMs < 2400L) currentSeg.chapterBanner else null,
                     ),
                     backdropCache = backdropCache,

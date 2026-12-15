@@ -317,6 +317,7 @@ fun ProjectEditorScreen(
                     title = project.title,
                     chapterTitle = currentChapter?.title.orEmpty(),
                     selectedTheme = currentChapter?.resolvedStageTheme() ?: project.resolvedStageTheme(),
+                    selectedStyle = project.resolvedAnimationStyle(),
                     onTitleChange = { newTitle ->
                         onUpdateProject { it.copy(title = newTitle.take(80)) }
                     },
@@ -328,6 +329,9 @@ fun ProjectEditorScreen(
                         if ((currentChapter?.chapterNumber ?: 1L) == 1L) {
                             onUpdateProject { it.copy(stageTheme = theme.name) }
                         }
+                    },
+                    onStyleSelect = { style ->
+                        onUpdateProject { it.copy(animationStyle = style.name) }
                     },
                 )
             }

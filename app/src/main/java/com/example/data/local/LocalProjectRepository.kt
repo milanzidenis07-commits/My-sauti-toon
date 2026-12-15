@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import com.example.data.StudioRepository
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.ChapterSeed
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
@@ -57,6 +58,7 @@ class LocalProjectRepository(context: Context) : StudioRepository {
         storySummary: String,
         continuityNotes: List<String>,
         initialChapters: List<ChapterSeed>,
+        animationStyle: AnimationStyle,
     ): Result<String> = mutex.withLock {
         val now = Timestamp(Date())
         val newId = "proj_${UUID.randomUUID().toString().take(8)}"
@@ -65,6 +67,7 @@ class LocalProjectRepository(context: Context) : StudioRepository {
             userId = userId,
             title = title.trim().ifBlank { "Tamthilia Mpya" }.take(80),
             stageTheme = stageTheme.name,
+            animationStyle = animationStyle.name,
             characters = characters.take(12),
             lines = lines.take(80),
             storySummary = storySummary.trim().take(2000),
@@ -105,6 +108,7 @@ class LocalProjectRepository(context: Context) : StudioRepository {
         lines: List<ScriptLine>,
         storySummary: String,
         continuityNotes: List<String>,
+        animationStyle: AnimationStyle,
     ): Result<Unit> = mutex.withLock {
         val now = Timestamp(Date())
         val current = stateFlow.value
@@ -113,6 +117,7 @@ class LocalProjectRepository(context: Context) : StudioRepository {
                 proj.copy(
                     title = title.trim().ifBlank { "Tamthilia Mpya" }.take(80),
                     stageTheme = stageTheme.name,
+                    animationStyle = animationStyle.name,
                     characters = characters.take(12),
                     lines = lines.take(80),
                     storySummary = storySummary.trim().take(2000),
@@ -259,6 +264,7 @@ class LocalProjectRepository(context: Context) : StudioRepository {
         put("userId", p.userId)
         put("title", p.title)
         put("stageTheme", p.stageTheme)
+        put("animationStyle", p.animationStyle)
         put("storySummary", p.storySummary)
         put("continuityNotes", JSONArray(p.continuityNotes))
         put("characters", JSONArray().apply { p.characters.forEach { put(charToJson(it)) } })
@@ -285,7 +291,8 @@ class LocalProjectRepository(context: Context) : StudioRepository {
             id = o.optString("id"),
             userId = o.optString("userId"),
             title = o.optString("title"),
-            stageTheme = o.optString("stageTheme", StageTheme.PARK.name),
+            stageTheme = o.optString("stageTheme", StageTheme.LIVING_ROOM.name),
+            animationStyle = o.optString("animationStyle", AnimationStyle.PIXAR_3D.name),
             characters = chars,
             lines = lines,
             storySummary = o.optString("storySummary"),

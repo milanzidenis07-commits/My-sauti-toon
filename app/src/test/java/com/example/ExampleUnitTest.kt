@@ -88,4 +88,40 @@ class ExampleUnitTest {
         assertTrue(autoSummary.contains("Juma"))
         assertTrue(autoSummary.contains("Ufukweni"))
     }
+
+    @Test
+    fun autoDramaAnalyzerParsesPlainScriptAndAssignsVoicesAndScenes() {
+        val raw = """
+            Sura ya 1: Wodini
+            Neema: Musa, kwa nini unalia hospitalini? Nitapona tu!
+            Musa: Sitaki kukupoteza dada yangu!
+            Daktari: Hongera! Vipimo viko safi kabisa!
+
+            Sura ya 2: Nyumbani
+            Amina: Karibu tena sebuleni kwetu!
+        """.trimIndent()
+
+        val plan = ScriptParser.analyzeFullDrama(
+            rawScript = raw,
+            animationStyle = com.example.data.model.AnimationStyle.STORY_CARTOON,
+        )
+
+        assertEquals(com.example.data.model.AnimationStyle.STORY_CARTOON, plan.animationStyle)
+        assertEquals(StageTheme.HOSPITAL, plan.primaryTheme)
+        assertEquals(2, plan.chapters.size)
+        assertEquals(4, plan.characters.size)
+
+        val neema = plan.characters.first { it.name == "Neema" }
+        val musa = plan.characters.first { it.name == "Musa" }
+        val daktari = plan.characters.first { it.name == "Daktari" }
+        assertEquals(com.example.data.model.AvatarStyle.HERO_GIRL, neema.resolvedAvatar())
+        assertEquals(com.example.data.model.VoicePreset.FEMALE_WARM, neema.resolvedPreset())
+        assertEquals(com.example.data.model.AvatarStyle.HERO_BOY, musa.resolvedAvatar())
+        assertEquals(com.example.data.model.AvatarStyle.ELDER, daktari.resolvedAvatar())
+
+        // Emotion & scene inferred automatically without any [brackets]
+        assertEquals(Emotion.SAD, plan.chapters[0].lines[0].resolvedEmotion())
+        assertEquals(Emotion.EXCITED, plan.chapters[0].lines[2].resolvedEmotion())
+        assertEquals(StageTheme.LIVING_ROOM, plan.chapters[1].stageTheme)
+    }
 }

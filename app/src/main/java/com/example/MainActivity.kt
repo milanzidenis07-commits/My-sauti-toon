@@ -268,6 +268,15 @@ private fun MainStudioShell(
                             projectsState = projectsState,
                             isCreating = isSaving,
                             isLocalMode = isLocalMode,
+                            onQuickAutoScript = { rawScript, title, style, openEditorInstead ->
+                                viewModel.createFromRawScript(
+                                    rawScript = rawScript,
+                                    preferredTitle = title,
+                                    animationStyle = style,
+                                ) {
+                                    navController.navigate(if (openEditorInstead) ROUTE_EDITOR else ROUTE_STAGE)
+                                }
+                            },
                             onCreateFromTemplate = { template ->
                                 viewModel.createFromTemplate(template) {
                                     navController.navigate(ROUTE_EDITOR)

@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.AnimationStyle
 import com.example.data.model.CharacterMemory
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
@@ -403,9 +404,11 @@ fun StageSettingsTab(
     title: String,
     chapterTitle: String,
     selectedTheme: StageTheme,
+    selectedStyle: AnimationStyle,
     onTitleChange: (String) -> Unit,
     onChapterTitleChange: (String) -> Unit,
     onThemeSelect: (StageTheme) -> Unit,
+    onStyleSelect: (AnimationStyle) -> Unit,
 ) {
     val context = LocalContext.current
     var hasCustomPhoto by remember(projectId) {
@@ -449,6 +452,57 @@ fun StageSettingsTab(
                     .fillMaxWidth()
                     .testTag("chapter_title_input"),
             )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Mtindo wa Animation",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimationStyle.entries.forEach { style ->
+                        val active = style == selectedStyle
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (active) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .border(
+                                    width = if (active) 2.dp else 1.dp,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(16.dp),
+                                )
+                                .clickable { onStyleSelect(style) },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = style.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = style.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         item {
             Surface(

@@ -15,8 +15,13 @@
         },
         "stageTheme": {
           "type": "string",
-          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE"],
+          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE", "HOSPITAL"],
           "description": "Default stage environment theme."
+        },
+        "animationStyle": {
+          "type": "string",
+          "enum": ["PIXAR_3D", "STORY_CARTOON"],
+          "description": "Character and caption rendering style (Pixar 3D or TikTok Story Cartoon)."
         },
         "characters": {
           "type": "array",
@@ -70,7 +75,7 @@
         },
         "stageTheme": {
           "type": "string",
-          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE"],
+          "enum": ["PARK", "CITY", "SPACE", "CLASSROOM", "SUNSET", "LIVING_ROOM", "VILLAGE", "HOSPITAL"],
           "description": "Default stage environment for this chapter."
         },
         "summary": {

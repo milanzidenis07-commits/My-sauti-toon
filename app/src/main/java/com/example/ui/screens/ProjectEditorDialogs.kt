@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.data.model.AnimationStyle
 import com.example.data.model.AvatarStyle
 import com.example.data.model.CharacterColorPalette
 import com.example.data.model.Emotion
@@ -397,19 +398,20 @@ fun PasteScriptDialog(
 ) {
     var rawText by remember {
         mutableStateOf(
-            "Juma [furaha, punga, sebule]: Habari rafiki yangu!\n" +
-                "Amina [msisimko, ruka, kijiji]: Safi kabisa! Sasa tumefika soko la kijiji!"
+            "Neema: Musa, kwa nini unalia? Daktari alisema nitapona!\n" +
+                "Musa: Sitaki kukupoteza dada yangu, tuko hospitalini pamoja.\n" +
+                "Daktari: Habari njema! Vipimo vimetoka safi kabisa!"
         )
     }
     var replaceExisting by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bandika Script Yako") },
+        title = { Text("Bandika Script Yoyote") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Andika jina la mhusika likifuatiwa na koloni (:). Ongeza hisia, tendo au mazingira kwenye mabano mfano [furaha, ruka, kijiji] au [sebule, ufukwe, mji].",
+                    text = "Bandika script au hadithi kama kawaida — app itatambua wahusika, sauti, hisia, tendo na mandhari yenyewe.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -444,12 +446,108 @@ fun PasteScriptDialog(
                 enabled = rawText.isNotBlank(),
                 modifier = Modifier.testTag("import_script_confirm_button"),
             ) {
-                Text("Ingiza Script")
+                Text("Chambua & Ingiza")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Ghairi")
+            }
+        },
+    )
+}
+
+@Composable
+fun QuickAutoScriptDialog(
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onCreateAndPlay: (rawScript: String, title: String, style: AnimationStyle, openEditorInstead: Boolean) -> Unit,
+) {
+    var titleInput by remember { mutableStateOf("") }
+    var rawScript by remember {
+        mutableStateOf(
+            "Neema: Musa, mbona unalia hospitalini hivi? Nitaishi!\n" +
+                "Musa: Sitaki kukupoteza dada yangu! Nimeahidi kuwa nawe.\n" +
+                "Daktari: Hongera! Vipimo vimekuwa safi sana, kesho mnarudi nyumbani!"
+        )
+    }
+    var selectedStyle by remember { mutableStateOf(AnimationStyle.STORY_CARTOON) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isBusy) onDismiss() },
+        title = { Text("Weka Script • Ijichambue Yenyewe") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Bandika script au riwaya hapa chini. App itatambua wahusika, sauti zao, hisia, mazingira (kama Hospitalini, Sebuleni, Kijijini) na sura zenyewe!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = titleInput,
+                    onValueChange = { if (it.length <= 80) titleInput = it },
+                    label = { Text("Jina la Tamthilia (hiari)") },
+                    placeholder = { Text("Litaandikwa lenyewe ukiliacha wazi...") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_script_title_input"),
+                )
+                Text("Mtindo wa Animation", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnimationStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = selectedStyle == style,
+                            onClick = { selectedStyle = style },
+                            label = { Text(style.displayName) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = rawScript,
+                    onValueChange = { rawScript = it },
+                    label = { Text("Bandika Script / Hadithi Yako") },
+                    placeholder = { Text("Mfano:\nJuma: Habari Amina!\nAmina: Safi kabisa, twende sokoni!") },
+                    minLines = 6,
+                    maxLines = 11,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_script_body_input"),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onCreateAndPlay(rawScript, titleInput, selectedStyle, false) },
+                enabled = rawScript.isNotBlank() && !isBusy,
+                modifier = Modifier.testTag("quick_script_play_button"),
+            ) {
+                Text("Chambua & Cheza")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { onCreateAndPlay(rawScript, titleInput, selectedStyle, true) },
+                    enabled = rawScript.isNotBlank() && !isBusy,
+                ) {
+                    Text("Hariri")
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !isBusy,
+                ) {
+                    Text("Ghairi")
+                }
             }
         },
     )

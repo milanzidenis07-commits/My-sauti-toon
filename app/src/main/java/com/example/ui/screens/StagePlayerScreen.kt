@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MovieCreation
@@ -82,11 +84,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.audio.ScriptVoicePlayer
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.DramaChapter
 import com.example.data.model.ScriptCharacter
 import com.example.render.StageBackdropCache
 import com.example.render.StageRenderState
 import com.example.render.StageRenderer
+import com.example.video.ExportAspectRatio
 import com.example.video.ExportProgress
 import com.example.video.ExportQuality
 import com.example.video.ExportedVideo
@@ -161,6 +165,17 @@ fun StagePlayerScreen(
     var isSpeaking by remember(project.id) { mutableStateOf(false) }
     var autoAdvanceChapters by remember { mutableStateOf(true) }
     var showSubtitles by remember { mutableStateOf(true) }
+    var showSpeechBubbles by remember { mutableStateOf(false) }
+    var stageStyle by remember(project.id) { mutableStateOf(project.resolvedAnimationStyle()) }
+    var exportAspectRatio by remember(project.id) {
+        mutableStateOf(
+            if (project.resolvedAnimationStyle() == AnimationStyle.STORY_CARTOON) {
+                ExportAspectRatio.PORTRAIT_9_16
+            } else {
+                ExportAspectRatio.LANDSCAPE_16_9
+            }
+        )
+    }
     var speedMultiplier by remember { mutableFloatStateOf(1.0f) }
 
     var totalElapsedMs by remember { mutableLongStateOf(0L) }
@@ -304,6 +319,13 @@ fun StagePlayerScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showSpeechBubbles = !showSpeechBubbles }) {
+                        Icon(
+                            imageVector = Icons.Default.ChatBubbleOutline,
+                            contentDescription = "Viputo vya mazungumzo",
+                            tint = if (showSpeechBubbles) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     IconButton(onClick = { showSubtitles = !showSubtitles }) {
                         Icon(
                             imageVector = Icons.Default.ClosedCaption,
@@ -350,35 +372,47 @@ fun StagePlayerScreen(
                 }
             }
 
-            // 16:9 Live Animation Stage
+            // Responsive 9:16 TikTok or 16:9 Landscape Live Animation Stage
+            val stageRatio = if (exportAspectRatio == ExportAspectRatio.PORTRAIT_9_16) 9f / 16f else 16f / 9f
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawIntoCanvas { canvas ->
-                        StageRenderer.drawStageFrame(
-                            canvas = canvas.nativeCanvas,
-                            width = size.width,
-                            height = size.height,
-                            state = StageRenderState(
-                                projectId = project.id,
-                                projectTitle = project.title,
-                                stageTheme = currentSceneTheme,
-                                characters = project.characters,
-                                activeLine = activeLine,
-                                lineElapsedMs = lineElapsedMs,
-                                totalElapsedMs = totalElapsedMs,
-                                mouthOpen = mouthOpen,
-                                showSubtitles = showSubtitles,
-                                chapterBanner = chapterBanner,
-                            ),
-                            backdropCache = backdropCache,
+                Box(
+                    modifier = Modifier
+                        .heightIn(max = 330.dp)
+                        .aspectRatio(
+                            ratio = stageRatio,
+                            matchHeightConstraintsFirst = exportAspectRatio == ExportAspectRatio.PORTRAIT_9_16,
                         )
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawIntoCanvas { canvas ->
+                            StageRenderer.drawStageFrame(
+                                canvas = canvas.nativeCanvas,
+                                width = size.width,
+                                height = size.height,
+                                state = StageRenderState(
+                                    projectId = project.id,
+                                    projectTitle = project.title,
+                                    stageTheme = currentSceneTheme,
+                                    animationStyle = stageStyle,
+                                    characters = project.characters,
+                                    activeLine = activeLine,
+                                    lineElapsedMs = lineElapsedMs,
+                                    totalElapsedMs = totalElapsedMs,
+                                    mouthOpen = mouthOpen,
+                                    showSubtitles = showSubtitles,
+                                    showSpeechBubbles = showSpeechBubbles,
+                                    chapterBanner = chapterBanner,
+                                ),
+                                backdropCache = backdropCache,
+                            )
+                        }
                     }
                 }
             }
@@ -483,6 +517,20 @@ fun StagePlayerScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        AnimationStyle.entries.forEach { style ->
+                            FilterChip(
+                                selected = stageStyle == style,
+                                onClick = { stageStyle = style },
+                                label = { Text(style.displayName) },
+                            )
+                        }
+                        ExportAspectRatio.entries.forEach { ratio ->
+                            FilterChip(
+                                selected = exportAspectRatio == ratio,
+                                onClick = { exportAspectRatio = ratio },
+                                label = { Text(ratio.label) },
+                            )
+                        }
                         ExportQuality.entries.forEach { quality ->
                             FilterChip(
                                 selected = exportQuality == quality,
@@ -525,7 +573,7 @@ fun StagePlayerScreen(
                             } else {
                                 "${project.title}_Sura_${currentChapter.chapterNumber}"
                             }
-                            exportState = ExportProgress.Running("Kuanza kutengeneza video (${exportQuality.label})...", 0.05f)
+                            exportState = ExportProgress.Running("Kuanza kutengeneza video (${exportAspectRatio.label} • ${exportQuality.label})...", 0.05f)
                             scope.launch {
                                 val res = VideoExporter.exportProjectToMp4(
                                     context = context,
@@ -533,6 +581,10 @@ fun StagePlayerScreen(
                                     chapters = targetChapters,
                                     voicePlayer = voicePlayer,
                                     quality = exportQuality,
+                                    aspectRatio = exportAspectRatio,
+                                    animationStyle = stageStyle,
+                                    showSubtitles = showSubtitles,
+                                    showSpeechBubbles = showSpeechBubbles,
                                     exportTitle = titleForFile,
                                     onProgress = { label, pct ->
                                         exportState = ExportProgress.Running(label, pct)
@@ -558,9 +610,9 @@ fun StagePlayerScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (effectiveChapters.size > 1 && exportAllChapters) {
-                                "Tengeneza Video ya Tamthilia Yote (${exportQuality.label})"
+                                "Tengeneza Video Yote (${exportAspectRatio.label})"
                             } else {
-                                "Tengeneza Video (${exportQuality.label})"
+                                "Tengeneza Video (${exportAspectRatio.label})"
                             }
                         )
                     }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.StudioRepository
 import com.example.data.model.AnimationProject
+import com.example.data.model.AnimationStyle
 import com.example.data.model.AvatarStyle
 import com.example.data.model.CharacterColorPalette
 import com.example.data.model.CharacterMemory
@@ -230,6 +231,7 @@ class StudioViewModel(
                 storySummary = template.storySummary,
                 continuityNotes = template.continuityNotes,
                 initialChapters = template.chapters,
+                animationStyle = template.animationStyle,
             )
             _isSaving.value = false
             result.onSuccess { newId ->
@@ -238,6 +240,7 @@ class StudioViewModel(
                     userId = currentUserId,
                     title = template.title,
                     stageTheme = template.stageTheme.name,
+                    animationStyle = template.animationStyle.name,
                     characters = template.characters,
                     lines = template.lines,
                     storySummary = template.storySummary,
@@ -262,6 +265,68 @@ class StudioViewModel(
                 onCreated(created)
             }.onFailure { err ->
                 _statusMessage.value = err.localizedMessage ?: "Imeshindwa kuunda mradi."
+            }
+        }
+    }
+
+    fun createFromRawScript(
+        rawScript: String,
+        preferredTitle: String = "",
+        animationStyle: AnimationStyle = AnimationStyle.PIXAR_3D,
+        onCreated: (AnimationProject) -> Unit,
+    ) {
+        if (_isSaving.value) return
+        val plan = ScriptParser.analyzeFullDrama(
+            rawScript = rawScript,
+            preferredTitle = preferredTitle,
+            animationStyle = animationStyle,
+        )
+        if (plan.chapters.isEmpty() || plan.chapters.all { it.lines.isEmpty() }) {
+            _statusMessage.value = "Bandika script au hadithi yenye mazungumzo ili app iichambue."
+            return
+        }
+        viewModelScope.launch {
+            _isSaving.value = true
+            val firstChapter = plan.chapters.first()
+            val result = repository.createProject(
+                userId = currentUserId,
+                title = plan.title,
+                stageTheme = plan.primaryTheme,
+                characters = plan.characters,
+                lines = firstChapter.lines,
+                storySummary = plan.storySummary,
+                continuityNotes = plan.continuityNotes,
+                initialChapters = plan.chapters,
+                animationStyle = plan.animationStyle,
+            )
+            _isSaving.value = false
+            result.onSuccess { newId ->
+                val created = AnimationProject(
+                    id = newId,
+                    userId = currentUserId,
+                    title = plan.title,
+                    stageTheme = plan.primaryTheme.name,
+                    animationStyle = plan.animationStyle.name,
+                    characters = plan.characters,
+                    lines = firstChapter.lines,
+                    storySummary = plan.storySummary,
+                    continuityNotes = plan.continuityNotes,
+                )
+                _activeDraft.value = created
+                _activeChapterDraft.value = DramaChapter(
+                    id = LEGACY_CHAPTER_ID,
+                    userId = currentUserId,
+                    projectId = newId,
+                    chapterNumber = firstChapter.chapterNumber,
+                    title = firstChapter.title,
+                    stageTheme = firstChapter.stageTheme.name,
+                    summary = firstChapter.summary,
+                    lines = firstChapter.lines,
+                )
+                _statusMessage.value = "Wahusika ${plan.characters.size} na sura ${plan.chapters.size} zimechambuliwa zenyewe!"
+                onCreated(created)
+            }.onFailure { err ->
+                _statusMessage.value = err.localizedMessage ?: "Imeshindwa kuunda tamthilia."
             }
         }
     }
@@ -474,6 +539,7 @@ class StudioViewModel(
                 lines = preparedChapter?.lines ?: draft.lines,
                 storySummary = autoStorySummary,
                 continuityNotes = draft.continuityNotes,
+                animationStyle = draft.resolvedAnimationStyle(),
             )
 
             var chapterError: Throwable? = null
@@ -660,9 +726,13 @@ class StudioViewModel(
         } else {
             (chap.lines + result.lines).take(120)
         }
+        val firstScene = result.lines.firstOrNull()?.resolvedSceneOverride()
         _activeDraft.value = current.copy(characters = result.characters)
-        _activeChapterDraft.value = chap.copy(lines = mergedLines)
-        _statusMessage.value = "Mistari ${result.lines.size} imeingizwa kwenye sura!"
+        _activeChapterDraft.value = chap.copy(
+            lines = mergedLines,
+            stageTheme = if (replaceExisting && firstScene != null) firstScene.name else chap.stageTheme,
+        )
+        _statusMessage.value = "Wahusika ${result.characters.size} na mistari ${result.lines.size} vimepangwa vyenyewe!"
     }
 
     companion object {

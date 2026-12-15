@@ -72,6 +72,7 @@ fun ProjectsHomeScreen(
     projectsState: UiState<List<AnimationProject>>,
     isCreating: Boolean,
     isLocalMode: Boolean = false,
+    onQuickAutoScript: (rawScript: String, title: String, style: com.example.data.model.AnimationStyle, openEditorInstead: Boolean) -> Unit,
     onCreateFromTemplate: (ScriptTemplate) -> Unit,
     onEditProject: (AnimationProject) -> Unit,
     onPlayProject: (AnimationProject) -> Unit,
@@ -80,6 +81,7 @@ fun ProjectsHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var pendingDelete by remember { mutableStateOf<AnimationProject?>(null) }
+    var showQuickScriptDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -139,19 +141,67 @@ fun ProjectsHomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "Weka Script Tu • Ijichambue Yenyewe",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            text = "Bandika hadithi au mazungumzo yoyote — app itatambua wahusika, sauti, hisia na mandhari yenyewe bila mambo mengi!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Button(
+                            onClick = { showQuickScriptDialog = true },
+                            enabled = !isCreating,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("quick_auto_script_button"),
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Bandika Script & Cheza Moja kwa Moja")
+                        }
+                    }
+                }
+            }
+            item {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = Icons.Default.MovieFilter,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Anza Haraka na Mifano",
+                            text = "Mifano ya Kujaribu Haraka",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -243,6 +293,17 @@ fun ProjectsHomeScreen(
                 }
             }
         }
+    }
+
+    if (showQuickScriptDialog) {
+        QuickAutoScriptDialog(
+            isBusy = isCreating,
+            onDismiss = { showQuickScriptDialog = false },
+            onCreateAndPlay = { raw, title, style, openEditorInstead ->
+                showQuickScriptDialog = false
+                onQuickAutoScript(raw, title, style, openEditorInstead)
+            },
+        )
     }
 
     pendingDelete?.let { project ->
@@ -358,7 +419,7 @@ private fun ProjectCard(
                         .padding(10.dp),
                 ) {
                     Text(
-                        text = theme.displayName,
+                        text = "${theme.displayName} • ${project.resolvedAnimationStyle().displayName}",
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
