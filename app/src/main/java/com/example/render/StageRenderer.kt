@@ -26,6 +26,7 @@ import com.example.data.model.StageSlot
 import com.example.data.model.StageTheme
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.cos
 import kotlin.math.sin
 
 data class StageRenderState(
@@ -147,54 +148,92 @@ object StageRenderer {
             StageSlot.RIGHT -> if (isPortrait) width * 0.72f else width * 0.74f
         }
 
+        val scale = if (isPortrait) {
+            minOf(width / 235f, height / 390f).coerceIn(0.65f, 4.8f)
+        } else {
+            minOf(width / 410f, height / 285f).coerceIn(0.60f, 4.2f)
+        }
+        val groundY = height * state.stageTheme.floorFraction
+
         val speakerSlot = if (activeSpeakerId != null) slotAssignments[activeSpeakerId] ?: StageSlot.CENTER else StageSlot.CENTER
         val speakerAnchorX = if (activeLine != null) slotX(speakerSlot) else width * 0.5f
         val speakerAction = activeLine?.resolvedAction() ?: StageAction.TALK
+        val speakerEmotion = activeLine?.resolvedEmotion() ?: Emotion.NEUTRAL
 
-        // Smooth cinematic movie camera: gentle speaker focus & subtle comedy impact tremor
-        val lineSec = state.lineElapsedMs / 1000f
-        val camEase = ((lineSec / 0.48f).coerceIn(0f, 1f)).let { t -> t * t * (3f - 2f * t) }
-        val targetZoom = if (activeLine != null) {
-            when (speakerAction) {
-                StageAction.SHOCK, StageAction.ANGRY_POINT -> 1.062f
-                StageAction.LAUGH, StageAction.CRY -> 1.052f
-                else -> 1.036f
-            }
+        // Movie Director Shot Selection:
+        // Wide grounded establishing shots for walking/dancing/jumping; Medium shots for dialogue;
+        // Dramatic Pixar Close-Ups on comedy/emotion beats (LAUGH, SHOCK, ANGRY_POINT, CRY).
+        val targetShotZoom: Float
+        val worldFocusX: Float
+        val worldFocusY: Float
+        val screenTargetY: Float
+        if (activeLine == null) {
+            targetShotZoom = 1.0f
+            worldFocusX = width * 0.5f
+            worldFocusY = groundY * 0.84f
+            screenTargetY = groundY * 0.84f
         } else {
-            1.0f
+            when {
+                speakerAction == StageAction.WALK_IN || speakerAction == StageAction.JUMP || speakerAction == StageAction.DANCE -> {
+                    targetShotZoom = 1.035f
+                    worldFocusX = width * 0.5f + (speakerAnchorX - width * 0.5f) * 0.25f
+                    worldFocusY = groundY * 0.84f
+                    screenTargetY = groundY * 0.84f
+                }
+                speakerAction == StageAction.LAUGH ||
+                    speakerAction == StageAction.SHOCK ||
+                    speakerAction == StageAction.ANGRY_POINT ||
+                    speakerAction == StageAction.CRY ||
+                    speakerEmotion == Emotion.SURPRISED ||
+                    speakerEmotion == Emotion.ANGRY -> {
+                    targetShotZoom = if (isPortrait) 1.38f else 1.44f
+                    worldFocusX = speakerAnchorX
+                    worldFocusY = groundY - 148f * scale
+                    screenTargetY = height * 0.44f
+                }
+                else -> {
+                    targetShotZoom = if (isPortrait) 1.20f else 1.24f
+                    worldFocusX = width * 0.5f + (speakerAnchorX - width * 0.5f) * 0.65f
+                    worldFocusY = groundY - 120f * scale
+                    screenTargetY = height * 0.50f
+                }
+            }
         }
-        val camZoom = 1.0f + (targetZoom - 1.0f) * camEase
-        val focusX = width * 0.5f + (speakerAnchorX - width * 0.5f) * 0.34f * camEase
-        val groundY = height * state.stageTheme.floorFraction
-        val pivotY = groundY * 0.84f
 
-        val shakeAmp = if (
+        val lineSec = state.lineElapsedMs / 1000f
+        val camEase = ((lineSec / 0.42f).coerceIn(0f, 1f)).let { t -> t * t * (3f - 2f * t) }
+        val baseZoom = if (activeLine != null) 1.02f else 1.0f
+        val camZoom = baseZoom + (targetShotZoom - baseZoom) * camEase
+
+        val minTx = width * (1f - camZoom)
+        val minTy = height * (1f - camZoom)
+        val rawTx = width * 0.5f - worldFocusX * camZoom
+        val rawTy = screenTargetY - worldFocusY * camZoom
+
+        val maxShakeX = ((camZoom - 1f) * width * 0.35f).coerceAtMost(5.5f)
+        val maxShakeY = ((camZoom - 1f) * height * 0.35f).coerceAtMost(3.5f)
+        val shakeFactor = if (
             activeLine != null &&
             state.lineElapsedMs < 320L &&
             (speakerAction == StageAction.SHOCK || speakerAction == StageAction.ANGRY_POINT || speakerAction == StageAction.JUMP)
         ) {
             val decay = 1f - (state.lineElapsedMs / 320f)
-            sin(state.lineElapsedMs * 0.065) * 4.5 * decay
+            (sin(state.lineElapsedMs * 0.068) * decay).toFloat()
         } else {
-            0.0
+            0f
         }
 
+        val tx = (rawTx.coerceIn(minTx, 0f) + shakeFactor * maxShakeX).coerceIn(minTx, 0f)
+        val ty = (rawTy.coerceIn(minTy, 0f) + shakeFactor * maxShakeY).coerceIn(minTy, 0f)
+
         canvas.save()
-        canvas.translate(shakeAmp.toFloat(), (shakeAmp * 0.5).toFloat())
-        canvas.scale(camZoom, camZoom, focusX, pivotY)
+        canvas.translate(tx, ty)
+        canvas.scale(camZoom, camZoom)
 
         drawBackdrop(canvas, width, height, state.stageTheme, state.projectId, backdropCache)
 
-        // Atmospheric warm light bloom & soft bottom contrast for outlined captions
-        fillPaint.shader = RadialGradient(
-            width * 0.5f,
-            height * 0.14f,
-            width * 0.65f,
-            Color.argb(30, 255, 244, 214),
-            Color.argb(0, 255, 244, 214),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(0f, 0f, width, height * 0.65f, fillPaint)
+        val lighting = MovieRigHelper.resolveSceneLighting(state.stageTheme)
+        drawVolumetricLightBeams(canvas, width, height, lighting)
 
         fillPaint.shader = LinearGradient(
             0f,
@@ -202,17 +241,11 @@ object StageRenderer {
             0f,
             height,
             Color.argb(0, 10, 8, 22),
-            Color.argb(135, 10, 8, 22),
+            Color.argb(145, 10, 8, 22),
             Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, height * 0.78f, width, height, fillPaint)
         fillPaint.shader = null
-
-        val scale = if (isPortrait) {
-            minOf(width / 235f, height / 390f).coerceIn(0.65f, 4.8f)
-        } else {
-            minOf(width / 410f, height / 285f).coerceIn(0.60f, 4.2f)
-        }
 
         // Draw non-speaking characters first so the active speaker cleanly stands slightly in front
         val orderedCast = cast.sortedBy { if (it.id == activeSpeakerId) 1 else 0 }
@@ -245,6 +278,8 @@ object StageRenderer {
                 faceRight = faceRight,
                 speakerAnchorX = speakerAnchorX,
                 speakerAction = speakerAction,
+                stageTheme = state.stageTheme,
+                activeDialogue = if (isSpeaking) activeLine.dialogue else "",
             )
 
             if (state.showSpeechBubbles && isSpeaking && activeLine.dialogue.isNotBlank()) {
@@ -262,7 +297,11 @@ object StageRenderer {
             }
         }
 
+        drawDriftingBokehMotes(canvas, width, height, state.totalElapsedMs, lighting)
         canvas.restore()
+
+        // Subtle cinema edge vignette for animated movie polish
+        drawCinemaVignette(canvas, width, height)
 
         if (state.showSubtitles && activeLine != null && activeLine.dialogue.isNotBlank()) {
             val speakerName = cast.firstOrNull { it.id == activeSpeakerId }?.name ?: ""
@@ -273,6 +312,102 @@ object StageRenderer {
         if (!banner.isNullOrBlank()) {
             drawChapterBanner(canvas, width, height, banner)
         }
+    }
+
+    private fun drawVolumetricLightBeams(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        lighting: SceneLighting,
+    ) {
+        val beamAlpha = Color.alpha(lighting.beamColor)
+        val r = Color.red(lighting.beamColor)
+        val g = Color.green(lighting.beamColor)
+        val b = Color.blue(lighting.beamColor)
+
+        val beam1 = Path().apply {
+            moveTo(width * 0.08f, 0f)
+            lineTo(width * 0.34f, 0f)
+            lineTo(width * 0.68f, height * 0.85f)
+            lineTo(width * 0.22f, height * 0.85f)
+            close()
+        }
+        fillPaint.shader = LinearGradient(
+            width * 0.20f, 0f, width * 0.45f, height * 0.85f,
+            Color.argb(beamAlpha, r, g, b),
+            Color.argb(0, r, g, b),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(beam1, fillPaint)
+
+        val beam2 = Path().apply {
+            moveTo(width * 0.70f, 0f)
+            lineTo(width * 0.90f, 0f)
+            lineTo(width * 0.98f, height * 0.72f)
+            lineTo(width * 0.56f, height * 0.72f)
+            close()
+        }
+        fillPaint.shader = LinearGradient(
+            width * 0.80f, 0f, width * 0.76f, height * 0.72f,
+            Color.argb((beamAlpha * 0.75f).toInt(), r, g, b),
+            Color.argb(0, r, g, b),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(beam2, fillPaint)
+        fillPaint.shader = null
+    }
+
+    private fun drawDriftingBokehMotes(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        totalElapsedMs: Long,
+        lighting: SceneLighting,
+    ) {
+        val t = totalElapsedMs / 1000f
+        val baseColor = lighting.bokehColor
+        val r = Color.red(baseColor)
+        val g = Color.green(baseColor)
+        val b = Color.blue(baseColor)
+        val maxAlpha = Color.alpha(baseColor)
+        val minDim = minOf(width, height)
+
+        for (i in 0 until 12) {
+            val seed = i * 1.618f
+            val baseX = ((i * 0.19f + 0.07f) % 0.92f) + 0.04f
+            val baseY = ((i * 0.29f + 0.11f) % 0.82f) + 0.06f
+            val cx = (baseX + sin(t * (0.35f + (i % 3) * 0.12f) + seed).toFloat() * 0.035f) * width
+            val cy = (baseY + cos(t * (0.28f + (i % 4) * 0.09f) + seed * 1.7f).toFloat() * 0.03f) * height
+            val radius = minDim * (0.0045f + (i % 4) * 0.0032f)
+            val pulseAlpha = ((0.35f + 0.65f * (0.5f + 0.5f * sin(t * 1.4f + seed).toFloat())) * maxAlpha * 0.45f).toInt()
+
+            fillPaint.shader = RadialGradient(
+                cx, cy, radius * 2.2f,
+                Color.argb(pulseAlpha.coerceIn(10, 120), r, g, b),
+                Color.argb(0, r, g, b),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cx, cy, radius * 2.2f, fillPaint)
+        }
+        fillPaint.shader = null
+    }
+
+    private fun drawCinemaVignette(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+    ) {
+        val radius = maxOf(width, height) * 0.78f
+        fillPaint.shader = RadialGradient(
+            width * 0.5f,
+            height * 0.48f,
+            radius,
+            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(26, 6, 8, 18), Color.argb(95, 5, 6, 16)),
+            floatArrayOf(0.55f, 0.82f, 1.0f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, width, height, fillPaint)
+        fillPaint.shader = null
     }
 
     private fun resolveCharacterPositions(

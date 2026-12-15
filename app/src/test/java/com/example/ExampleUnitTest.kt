@@ -146,4 +146,35 @@ class ExampleUnitTest {
             assertTrue(theme.floorFraction in 0.88f..0.94f)
         }
     }
+
+    @Test
+    fun propInferenceDetectsComedyAndSceneItems() {
+        assertEquals(
+            com.example.render.StageProp.GOLD_COIN,
+            com.example.render.MovieRigHelper.inferProp(
+                "Nimepata bahati ya pesa nyingi!",
+                StageTheme.CITY,
+                StageAction.TALK,
+                com.example.data.model.AvatarStyle.HERO_BOY,
+            ),
+        )
+        assertEquals(
+            com.example.render.StageProp.KEY,
+            com.example.render.MovieRigHelper.inferProp(
+                "Umesahau funguo mezani tena?",
+                StageTheme.LIVING_ROOM,
+                StageAction.TALK,
+                com.example.data.model.AvatarStyle.HERO_GIRL,
+            ),
+        )
+        assertEquals(
+            com.example.render.StageProp.MEDICAL_CLIPBOARD,
+            com.example.render.MovieRigHelper.inferProp(
+                "Karibu tukague afya yako.",
+                StageTheme.HOSPITAL,
+                StageAction.TALK,
+                com.example.data.model.AvatarStyle.ELDER,
+            ),
+        )
+    }
 }
