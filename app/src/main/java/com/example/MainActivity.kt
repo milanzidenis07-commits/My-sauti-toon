@@ -50,6 +50,7 @@ import com.example.audio.ScriptVoicePlayer
 import com.example.data.firebase.ProjectRepository
 import com.example.data.firebase.authStateFlow
 import com.example.data.firebase.signOut
+import com.example.data.local.LocalProjectRepository
 import com.example.ui.StudioViewModel
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ProjectEditorScreen
@@ -58,6 +59,7 @@ import com.example.ui.screens.StagePlayerScreen
 import com.example.ui.screens.VideosGalleryScreen
 import com.example.ui.theme.SautiToonTheme
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -80,34 +82,49 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent() {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
+    val context = LocalContext.current
+    val hasFirebase = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
 
-    if (user == null) {
-        AuthScreen(onAuthSuccess = {})
+    if (!hasFirebase) {
+        MainStudioShell(currentUserId = "local_studio", isLocalMode = true)
     } else {
-        val uid = user.uid
-        key(uid) {
-            MainStudioShell(currentUserId = uid)
+        val auth = remember { Firebase.auth }
+        val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+        val user = currentUser
+
+        if (user == null) {
+            AuthScreen(onAuthSuccess = {})
+        } else {
+            val uid = user.uid
+            key(uid) {
+                MainStudioShell(currentUserId = uid, isLocalMode = false)
+            }
         }
     }
 }
 
 @Composable
-private fun MainStudioShell(currentUserId: String) {
+private fun MainStudioShell(
+    currentUserId: String,
+    isLocalMode: Boolean,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: StudioViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_$isLocalMode",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                StudioViewModel(ProjectRepository(db), currentUserId)
+                val repo = if (isLocalMode) {
+                    LocalProjectRepository(app)
+                } else {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    ProjectRepository(db)
+                }
+                StudioViewModel(repo, currentUserId)
             }
         },
     )
@@ -250,6 +267,7 @@ private fun MainStudioShell(currentUserId: String) {
                         ProjectsHomeScreen(
                             projectsState = projectsState,
                             isCreating = isSaving,
+                            isLocalMode = isLocalMode,
                             onCreateFromTemplate = { template ->
                                 viewModel.createFromTemplate(template) {
                                     navController.navigate(ROUTE_EDITOR)
@@ -266,7 +284,9 @@ private fun MainStudioShell(currentUserId: String) {
                             onDeleteProject = { id -> viewModel.deleteProject(id) },
                             onSignOutClick = {
                                 voicePlayer.stop()
-                                signOut(credentialManager, scope)
+                                if (!isLocalMode) {
+                                    signOut(credentialManager, scope)
+                                }
                             },
                         )
                     }

@@ -71,6 +71,7 @@ import com.example.ui.UiState
 fun ProjectsHomeScreen(
     projectsState: UiState<List<AnimationProject>>,
     isCreating: Boolean,
+    isLocalMode: Boolean = false,
     onCreateFromTemplate: (ScriptTemplate) -> Unit,
     onEditProject: (AnimationProject) -> Unit,
     onPlayProject: (AnimationProject) -> Unit,
@@ -91,21 +92,27 @@ fun ProjectsHomeScreen(
                             style = MaterialTheme.typography.headlineSmall,
                         )
                         Text(
-                            text = "Andika script • Cheza na sauti",
+                            text = if (isLocalMode) {
+                                "Hifadhi ya Simu • Andika script na uunde video"
+                            } else {
+                                "Andika script • Cheza na sauti"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = onSignOutClick,
-                        modifier = Modifier.testTag("sign_out_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "Toka kwenye akaunti",
-                        )
+                    if (!isLocalMode) {
+                        IconButton(
+                            onClick = onSignOutClick,
+                            modifier = Modifier.testTag("sign_out_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = "Toka kwenye akaunti",
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

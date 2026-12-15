@@ -1,5 +1,6 @@
 package com.example.data.firebase
 
+import com.example.data.StudioRepository
 import com.example.data.model.AnimationProject
 import com.example.data.model.ChapterSeed
 import com.example.data.model.DramaChapter
@@ -26,13 +27,13 @@ import kotlinx.coroutines.tasks.await
 class ProjectRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth,
-) {
+) : StudioRepository {
     private fun requireUserId(): String {
         return auth.currentUser?.uid
             ?: throw IllegalStateException("Tafadhali ingia na Google kwanza.")
     }
 
-    fun observeProjects(userId: String): Flow<List<AnimationProject>> = flow {
+    override fun observeProjects(userId: String): Flow<List<AnimationProject>> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank." }
         val path = "users/$userId/projects"
         emitAll(
@@ -60,7 +61,7 @@ class ProjectRepository(
         )
     }
 
-    fun observeChapters(userId: String, projectId: String): Flow<List<DramaChapter>> = flow {
+    override fun observeChapters(userId: String, projectId: String): Flow<List<DramaChapter>> = flow {
         require(userId.isNotBlank() && projectId.isNotBlank()) { "IDs must not be blank." }
         val path = "users/$userId/projects/$projectId/chapters"
         emitAll(
@@ -90,15 +91,15 @@ class ProjectRepository(
         )
     }
 
-    suspend fun createProject(
+    override suspend fun createProject(
         userId: String,
         title: String,
         stageTheme: StageTheme,
         characters: List<ScriptCharacter>,
         lines: List<ScriptLine>,
-        storySummary: String = "",
-        continuityNotes: List<String> = emptyList(),
-        initialChapters: List<ChapterSeed> = emptyList(),
+        storySummary: String,
+        continuityNotes: List<String>,
+        initialChapters: List<ChapterSeed>,
     ): Result<String> {
         var docPath = "users/$userId/projects"
         return try {
@@ -152,7 +153,7 @@ class ProjectRepository(
         }
     }
 
-    suspend fun updateProject(
+    override suspend fun updateProject(
         userId: String,
         projectId: String,
         title: String,
@@ -197,7 +198,7 @@ class ProjectRepository(
         }
     }
 
-    suspend fun createChapter(
+    override suspend fun createChapter(
         userId: String,
         projectId: String,
         chapterNumber: Long,
@@ -238,7 +239,7 @@ class ProjectRepository(
         }
     }
 
-    suspend fun updateChapter(
+    override suspend fun updateChapter(
         userId: String,
         projectId: String,
         chapter: DramaChapter,
@@ -273,7 +274,7 @@ class ProjectRepository(
         }
     }
 
-    suspend fun deleteChapter(
+    override suspend fun deleteChapter(
         userId: String,
         projectId: String,
         chapterId: String,
@@ -298,7 +299,7 @@ class ProjectRepository(
         }
     }
 
-    suspend fun deleteProject(userId: String, projectId: String): Result<Unit> {
+    override suspend fun deleteProject(userId: String, projectId: String): Result<Unit> {
         var docPath = "users/$userId/projects/$projectId"
         return try {
             val uid = requireUserId()

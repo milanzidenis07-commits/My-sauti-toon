@@ -2,7 +2,7 @@ package com.example.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.firebase.ProjectRepository
+import com.example.data.StudioRepository
 import com.example.data.model.AnimationProject
 import com.example.data.model.AvatarStyle
 import com.example.data.model.CharacterColorPalette
@@ -43,7 +43,7 @@ sealed interface UiState<out T> {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StudioViewModel(
-    private val repository: ProjectRepository,
+    private val repository: StudioRepository,
     val currentUserId: String,
 ) : ViewModel() {
 
